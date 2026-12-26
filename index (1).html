@@ -1,0 +1,511 @@
+<!doctype html><html lang="zh-CN"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>卧室密室</title>
+<style>
+/* Layout: one column. Header with controls, the room picture, a message line, object buttons, inventory, code panel, word list. */
+:root {
+  --bg: #eef1f2;
+  --panel: #ffffff;
+  --ink: #1b2328;
+  --muted: #5a6870;
+  --line: #c7d0d5;
+  --accent: #1d7a6b;
+  --accent-ink: #ffffff;
+  --warn: #b5362b;
+  --chip: #e1e8ea;
+  --font-display: 'ZCOOL XiaoWei', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', serif;
+  --font-body: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-pinyin: 'Noto Sans', 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12181b; --panel: #1b2428; --ink: #e8eef0; --muted: #9aa9b0; --line: #34434b;
+    --accent: #3fb59f; --accent-ink: #06201b; --warn: #f08072; --chip: #26323a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12181b; --panel: #1b2428; --ink: #e8eef0; --muted: #9aa9b0; --line: #34434b;
+  --accent: #3fb59f; --accent-ink: #06201b; --warn: #f08072; --chip: #26323a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 18px;
+  padding-block: 16px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+ruby { ruby-align: center; }
+rt { font-family: var(--font-pinyin); font-size: 0.55em; font-weight: 400; color: var(--muted); letter-spacing: 0.01em; }
+.nopy rt { display: none; }
+.line, .msg, .t { line-height: 2.1; }
+.nopy .line, .nopy .msg, .nopy .t { line-height: 1.6; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(1.7rem, 5vw, 2.3rem); line-height: 1.9; }
+.nopy h1 { line-height: 1.3; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.timer { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9rem; padding-right: 4px; }
+
+.btn {
+  font: inherit; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 14px; min-height: 44px; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, .hs:focus-visible, .item:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn.primary, .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary rt, .btn[aria-pressed="true"] rt { color: inherit; opacity: 0.85; }
+.btn.big { font-size: 1.2rem; padding: 8px 28px; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.panel h2 { margin: 0 0 4px; font-size: 1.05rem; font-weight: 500; color: var(--muted); }
+
+#intro h2, #win h2 { font-family: var(--font-display); font-weight: 400; font-size: 2rem; margin: 0 0 6px; color: var(--ink); }
+#intro p, #win p { margin: 0; font-size: 1.2rem; }
+#intro .btn, #win .btn { margin-top: 14px; }
+
+.scene { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 10px; background: #46586b; }
+.hs { cursor: pointer; }
+.hs:hover { filter: brightness(1.14); }
+.hs:focus-visible { outline: none; }
+.hs:focus-visible .hit { stroke: #ffd166; stroke-width: 3; }
+.hit { fill: transparent; stroke: transparent; pointer-events: all; }
+
+.msg { margin: 0; font-size: 1.3rem; min-height: 3.4em; }
+.msg-box { display: flex; flex-direction: column; justify-content: center; }
+.hintline { color: var(--accent); font-weight: 500; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions .btn { font-size: 1.15rem; position: relative; }
+.actions .btn.seen::after { content: "✓"; position: absolute; top: 2px; right: 6px; font-size: 0.7rem; color: var(--accent); font-family: var(--font-pinyin); }
+.inv { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; }
+.item { font: inherit; font-size: 1.15rem; background: var(--chip); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 14px; min-height: 44px; cursor: pointer; }
+.empty { color: var(--muted); }
+
+.clues { margin: 6px 0 14px; padding-left: 1.4em; }
+.clues li { font-size: 1.15rem; }
+.digits { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.digits input {
+  width: 3.2rem; height: 3.6rem; text-align: center; font: inherit; font-size: 1.8rem; font-variant-numeric: tabular-nums;
+  color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 8px; padding: 0;
+}
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.err { color: var(--warn); font-weight: 500; }
+
+details.panel summary { cursor: pointer; font-size: 1.05rem; font-weight: 500; }
+.vocab { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 16px; }
+.vocab li { display: flex; flex-direction: column; min-width: 0; }
+.vocab .zh { font-size: 1.2rem; }
+.vocab .en { color: var(--muted); font-size: 0.85rem; font-family: var(--font-pinyin); }
+.note { color: var(--muted); font-size: 0.85rem; margin: 10px 0 0; font-family: var(--font-pinyin); }
+
+@media (prefers-reduced-motion: no-preference) { .btn, .item { transition: border-color 0.15s, background-color 0.15s; } }
+
+.item[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.item[aria-pressed="true"] rt { color: inherit; opacity: 0.85; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.opts .btn { font-size: 1.2rem; }
+.qprog { margin: 0 0 4px; color: var(--muted); font-variant-numeric: tabular-nums; font-family: var(--font-pinyin); font-size: 0.9rem; }
+.q { margin: 0 0 4px; font-size: 1.35rem; line-height: 2.1; }
+.nopy .q { line-height: 1.6; }
+.answer-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.answer-row input { width: 4.4rem; }
+.order { margin: 0 0 12px; font-size: 1.15rem; }
+
+.ordgroup { margin: 0 0 4px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1 class="t">密室逃脱{mì shì táo tuō}·卧室{wò shì}</h1>
+    <div class="controls">
+      <span class="timer"><span class="t">时间{shí jiān}</span> <span id="timer">00:00</span></span>
+      <button class="btn" id="hintBtn" type="button" hidden></button>
+      <button class="btn" id="restartBtn" type="button" hidden></button>
+      <button class="btn" id="pyBtn" type="button" aria-pressed="true" aria-label="Pinyin on/off"></button>
+    </div>
+  </header>
+
+  <section id="intro" class="panel">
+    <h2 class="t">你{nǐ}在{zài}卧室{wò shì}里{lǐ}。</h2>
+    <p class="t">门{mén}是{shì}锁{suǒ}的{de}。你{nǐ}想{xiǎng}出去{chū qù}。</p>
+    <p class="t">找一找{zhǎo yi zhǎo}钥匙{yào shi}，数一数{shǔ yi shǔ}东西{dōng xi}！</p>
+    <button class="btn primary big" id="startBtn" type="button"></button>
+    <p class="note">Tap an item in "My things" to pick it, then tap something in the room to use it on that thing. Use the pinyin button to show or hide the reading help.</p>
+  </section>
+
+  <section id="win" class="panel" hidden>
+    <h2 class="t">你{nǐ}出来{chū lái}了{le}！</h2>
+    <p class="t">太{tài}好{hǎo}了{le}！门{mén}开{kāi}了{le}。</p>
+    <p class="t" id="winTime"></p>
+    <button class="btn primary big" id="againBtn" type="button"></button>
+  </section>
+
+  <div id="game" class="wrap" style="gap:18px" hidden>
+    <svg class="scene" viewBox="0 0 700 400" role="img" aria-label="A bedroom with a window with three cats outside, a bed, a wardrobe, a desk with a lamp and a door">
+
+      <rect width="700" height="300" fill="#55657f"/>
+      <rect y="300" width="700" height="100" fill="#86694e"/>
+      <g stroke="#6b5139" stroke-width="2"><line x1="0" y1="336" x2="700" y2="336"/><line x1="0" y1="372" x2="700" y2="372"/></g>
+      <rect y="296" width="700" height="8" fill="#2f3646"/>
+      <ellipse cx="120" cy="334" rx="112" ry="8" fill="#000" opacity="0.18"/>
+      <ellipse cx="318" cy="316" rx="68" ry="7" fill="#000" opacity="0.18"/>
+      <ellipse cx="458" cy="334" rx="64" ry="7" fill="#000" opacity="0.18"/>
+
+      <g class="hs" data-act="window" tabindex="0" role="button" aria-label="窗 window">
+        <rect class="hit" x="44" y="40" width="156" height="140" rx="8"/>
+        <rect x="52" y="48" width="140" height="118" fill="#9fd0e8" stroke="#2b2118" stroke-width="6"/>
+        <g fill="#d98a3d"><ellipse cx="80" cy="157" rx="12" ry="9"/><circle cx="80" cy="143" r="8"/>
+          <polygon points="72,141 74,131 79,137"/><polygon points="88,141 86,131 81,137"/></g>
+        <g fill="#8a8f98"><ellipse cx="106" cy="157" rx="12" ry="9"/><circle cx="106" cy="143" r="8"/>
+          <polygon points="98,141 100,131 105,137"/><polygon points="114,141 112,131 107,137"/></g>
+        <g fill="#3b3b44"><ellipse cx="158" cy="157" rx="12" ry="9"/><circle cx="158" cy="143" r="8"/>
+          <polygon points="150,141 152,131 157,137"/><polygon points="166,141 164,131 159,137"/></g>
+        <line x1="122" y1="48" x2="122" y2="166" stroke="#2b2118" stroke-width="4"/>
+        <rect x="44" y="166" width="156" height="9" fill="#8a6342"/>
+      </g>
+
+      <g class="hs" data-act="bed" tabindex="0" role="button" aria-label="床 bed">
+        <rect class="hit" x="12" y="208" width="214" height="124" rx="8"/>
+        <rect x="18" y="214" width="14" height="104" fill="#5b3e2b"/>
+        <rect x="18" y="290" width="200" height="14" fill="#5b3e2b"/>
+        <rect x="22" y="304" width="10" height="20" fill="#5b3e2b"/>
+        <rect x="202" y="304" width="10" height="20" fill="#5b3e2b"/>
+        <rect x="34" y="258" width="180" height="34" rx="6" fill="#e6dfd0"/>
+        <rect x="40" y="242" width="48" height="22" rx="9" fill="#f6f2e8"/>
+        <rect x="88" y="252" width="126" height="40" rx="6" fill="#3d6fa8"/>
+      </g>
+
+      <g class="hs" data-act="wardrobe" tabindex="0" role="button" aria-label="衣柜 wardrobe">
+        <rect class="hit" x="248" y="56" width="140" height="262" rx="8"/>
+        <rect x="256" y="64" width="124" height="246" rx="4" fill="#6e4d33" stroke="#3b2a1c" stroke-width="4"/>
+        <rect x="264" y="72" width="52" height="230" fill="#8a6342"/>
+        <rect x="320" y="72" width="52" height="230" fill="#8a6342"/>
+        <circle cx="308" cy="186" r="4" fill="#d4a94a"/><circle cx="328" cy="186" r="4" fill="#d4a94a"/>
+        <rect x="308" y="204" width="20" height="20" rx="3" fill="#2b2f36"/>
+        <circle cx="318" cy="212" r="3" fill="#d4a94a"/><rect x="316.5" y="213" width="3" height="7" fill="#d4a94a"/>
+        <rect x="262" y="310" width="10" height="8" fill="#3b2a1c"/><rect x="364" y="310" width="10" height="8" fill="#3b2a1c"/>
+      </g>
+
+      <g class="hs" data-act="desk" tabindex="0" role="button" aria-label="桌子 desk">
+        <rect class="hit" x="396" y="200" width="124" height="134" rx="8"/>
+        <rect x="402" y="256" width="112" height="12" fill="#8a6342"/>
+        <rect x="410" y="268" width="96" height="30" fill="#7a5638" stroke="#4a3320" stroke-width="2"/>
+        <circle cx="458" cy="283" r="4" fill="#d4a94a"/>
+        <rect x="410" y="298" width="8" height="28" fill="#6e4d33"/><rect x="498" y="298" width="8" height="28" fill="#6e4d33"/>
+        <rect x="430" y="248" width="28" height="8" fill="#444a55"/>
+        <line x1="444" y1="248" x2="444" y2="224" stroke="#444a55" stroke-width="4"/>
+        <polygon points="428,224 460,224 452,206 436,206" fill="#d4a94a"/>
+      </g>
+
+      <g class="hs" data-act="door" tabindex="0" role="button" aria-label="门 door">
+        <rect class="hit" x="532" y="56" width="132" height="250" rx="6"/>
+        <rect x="540" y="64" width="116" height="236" fill="#2b2118"/>
+        <rect x="548" y="72" width="100" height="228" fill="#8c3b2e"/>
+        <rect x="560" y="86" width="76" height="82" fill="#7a3226"/>
+        <rect x="560" y="182" width="76" height="102" fill="#7a3226"/>
+        <circle cx="628" cy="196" r="6" fill="#d4a94a"/>
+        <rect x="614" y="212" width="24" height="32" rx="3" fill="#2b2f36"/>
+        <circle cx="626" cy="224" r="4" fill="#d4a94a"/>
+        <rect x="624" y="226" width="4" height="10" fill="#d4a94a"/>
+      </g>
+
+    </svg>
+
+    <div class="panel msg-box"><p class="msg" id="msg" aria-live="polite"></p></div>
+
+    <section>
+      <p class="line t" style="margin:0 0 4px">你{nǐ}想{xiǎng}看{kàn}什么{shén me}？</p>
+      <div class="actions" id="actions"></div>
+    </section>
+
+    <section>
+      <p class="line t" style="margin:0 0 2px">我的{wǒ de}东西{dōng xi}</p>
+      <div class="inv" id="inv"></div>
+    </section>
+
+    <section id="keypad" class="panel pad" hidden>
+      <h2 class="t">密码{mì mǎ}</h2>
+      <ol class="clues">
+        <li class="t">窗外{chuāng wài}有{yǒu}几只{jǐ zhī}猫{māo}？</li>
+        <li class="t">衣柜{yī guì}里{lǐ}有{yǒu}几件{jǐ jiàn}衣服{yī fu}？</li>
+        <li class="t">桌子{zhuō zi}里{lǐ}有{yǒu}几本{jǐ běn}书{shū}？</li>
+      </ol>
+      <p class="line t" style="margin:0 0 6px">请{qǐng}写{xiě}三个{sān ge}号{hào}。</p>
+      <div class="digits">
+        <input id="d1" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="1">
+        <input id="d2" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="2">
+        <input id="d3" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="3">
+      </div>
+      <p class="err line" id="err" hidden></p>
+      <div class="row">
+        <button class="btn primary" id="openBtn" type="button"></button>
+        <button class="btn close-pad" type="button"></button>
+      </div>
+    </section>
+
+    <details class="panel">
+      <summary class="t">生词{shēng cí} · Words</summary>
+      <ul class="vocab" id="vocab"></ul>
+      <p class="note">The numbers in the clues are written in Chinese: 一 1, 二 2, 三 3, 四 4, 五 5, 六 6, 七 7, 八 8, 九 9, 十 10.</p>
+    </details>
+  </div>
+</div>
+
+<script>
+
+window.GAME = {
+  code: '354',
+  first: '看一看{kàn yi kàn}卧室{wò shì}里{lǐ}的{de}东西{dōng xi}。',
+  objs: [['window', '窗{chuāng}'], ['bed', '床{chuáng}'], ['wardrobe', '衣柜{yī guì}'], ['desk', '桌子{zhuō zi}'], ['door', '门{mén}']],
+  items: { skey: '小钥匙{xiǎo yào shi}', bkey: '大钥匙{dà yào shi}' },
+  vocab: [
+    ['卧室{wò shì}', 'bedroom'], ['窗{chuāng}', 'window'], ['猫{māo}', 'cat'], ['床{chuáng}', 'bed'],
+    ['衣柜{yī guì}', 'wardrobe'], ['衣服{yī fu}', 'clothes'], ['桌子{zhuō zi}', 'table; desk'], ['书{shū}', 'book'],
+    ['钥匙{yào shi}', 'key'], ['把{bǎ}', 'measure word for keys'], ['件{jiàn}', 'measure word for clothes'], ['只{zhī}', 'measure word for animals']
+  ],
+  onItem: function (id, E) {
+    E.msg({
+      skey: '这{zhè}是{shì}一把{yì bǎ}小{xiǎo}钥匙{yào shi}。',
+      bkey: '这{zhè}是{shì}一把{yì bǎ}大{dà}钥匙{yào shi}。'
+    }[id]);
+  },
+  onAct: function (id, E) {
+    var S = E.S;
+    if (id === 'window') E.msg('窗外{chuāng wài}有{yǒu}三只{sān zhī}猫{māo}。');
+    else if (id === 'bed') {
+      if (!S.gotS) {
+        S.gotS = true; E.give('skey');
+        E.msg('床{chuáng}下面{xià miàn}有{yǒu}一把{yì bǎ}小{xiǎo}钥匙{yào shi}。你{nǐ}有{yǒu}钥匙{yào shi}了{le}。');
+      } else E.msg('床{chuáng}上{shàng}没有{méi yǒu}东西{dōng xi}。');
+    } else if (id === 'wardrobe') {
+      E.msg(S.wOpen ? '衣柜{yī guì}里{lǐ}有{yǒu}五件{wǔ jiàn}衣服{yī fu}。' : '衣柜{yī guì}是{shì}锁{suǒ}的{de}。你{nǐ}有{yǒu}钥匙{yào shi}吗{ma}？');
+    } else if (id === 'desk') {
+      E.msg(S.dOpen ? '桌子{zhuō zi}里{lǐ}有{yǒu}四本{sì běn}书{shū}。' : '桌子{zhuō zi}有{yǒu}锁{suǒ}。你{nǐ}有{yǒu}大{dà}钥匙{yào shi}吗{ma}？');
+    } else if (id === 'door') {
+      E.msg('门{mén}是{shì}锁{suǒ}的{de}。门{mén}上{shàng}有{yǒu}字{zì}：窗外{chuāng wài}有{yǒu}几只{jǐ zhī}猫{māo}？衣柜{yī guì}里{lǐ}有{yǒu}几件{jǐ jiàn}衣服{yī fu}？桌子{zhuō zi}里{lǐ}有{yǒu}几本{jǐ běn}书{shū}？');
+      E.openPad();
+    }
+  },
+  onUse: function (item, target, E) {
+    var S = E.S;
+    if (item === 'skey' && target === 'wardrobe') {
+      S.wOpen = true; E.drop('skey'); E.give('bkey');
+      E.msg('衣柜{yī guì}开{kāi}了{le}。里面{lǐ miàn}有{yǒu}五件{wǔ jiàn}衣服{yī fu}。衣服{yī fu}里{lǐ}有{yǒu}一把{yì bǎ}大{dà}钥匙{yào shi}。');
+      return true;
+    }
+    if (item === 'bkey' && target === 'desk') {
+      S.dOpen = true; E.drop('bkey');
+      E.msg('桌子{zhuō zi}开{kāi}了{le}。里面{lǐ miàn}有{yǒu}四本{sì běn}书{shū}。');
+      return true;
+    }
+    return false;
+  },
+  hint: function (E) {
+    var S = E.S;
+    if (!S.gotS) return '床{chuáng}下面{xià miàn}有{yǒu}东西{dōng xi}。';
+    if (!S.wOpen) return '用{yòng}小{xiǎo}钥匙{yào shi}开{kāi}衣柜{yī guì}。';
+    if (!S.dOpen) return '用{yòng}大{dà}钥匙{yào shi}开{kāi}桌子{zhuō zi}。';
+    if (!E.seen.window) return '看一看{kàn yi kàn}窗{chuāng}。';
+    return (S.hints++ === 0)
+      ? '你{nǐ}都{dōu}看{kàn}了{le}。去{qù}门{mén}那里{nà lǐ}。'
+      : '密码{mì mǎ}是{shì}：三{sān}，五{wǔ}，四{sì}。';
+  }
+};
+
+
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var py = function (s) {
+    return s.replace(/([一-鿿]+)\{([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>');
+  };
+  document.querySelectorAll('.t').forEach(function (e) { e.innerHTML = py(e.textContent); });
+  var GM = window.GAME;
+  var E = window.E = { $: $, py: py, S: {}, seen: {}, items: [], sel: null };
+  var startTime = Date.now(), timerId = null;
+  var TXT = {
+    start: '开始{kāi shǐ}', again: '再{zài}玩{wán}一次{yí cì}', restart: '再{zài}来{lái}',
+    hint: '帮助{bāng zhù}', open: '开门{kāi mén}', close: '关{guān}',
+    first: '看一看{kàn yi kàn}房间{fáng jiān}里{lǐ}的{de}东西{dōng xi}。',
+    none: '没有{méi yǒu}东西{dōng xi}。',
+    wrong: '不{bù}对{duì}。再{zài}想一想{xiǎng yi xiǎng}。',
+    cannot: '不{bù}能{néng}用{yòng}。'
+  };
+
+  E.msg = function (t, cls) {
+    var m = $('#msg');
+    m.className = 'msg' + (cls ? ' ' + cls : '');
+    m.innerHTML = py(t);
+  };
+  E.has = function (id) { return E.items.indexOf(id) >= 0; };
+  E.give = function (id) { if (!E.has(id)) E.items.push(id); E.renderInv(); };
+  E.drop = function (id) {
+    E.items = E.items.filter(function (x) { return x !== id; });
+    if (E.sel === id) E.sel = null;
+    E.renderInv();
+  };
+  E.renderActions = function () {
+    $('#actions').innerHTML = GM.objs.map(function (o) {
+      return '<button class="btn' + (E.seen[o[0]] ? ' seen' : '') + '" type="button" data-act="' + o[0] + '">' + py(o[1]) + '</button>';
+    }).join('');
+  };
+  E.renderInv = function () {
+    var h = E.items.map(function (id) {
+      return '<button class="item" type="button" data-item="' + id + '" aria-pressed="' + (E.sel === id) + '">' + py(GM.items[id]) + '</button>';
+    }).join('');
+    if (!h) h = '<span class="empty">' + py(TXT.none) + '</span>';
+    $('#inv').innerHTML = h;
+  };
+  E.openPad = function (id) {
+    var k = $(id || '#keypad');
+    k.hidden = false;
+    var f = k.querySelector('input');
+    if (f) f.focus();
+    k.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+
+  /* ---------- pinyin toggle ---------- */
+  var pyOn = true;
+  try { pyOn = localStorage.getItem('pinyin') !== 'off'; } catch (e) {}
+  var pyBtn = $('#pyBtn');
+  function applyPy() {
+    document.documentElement.classList.toggle('nopy', !pyOn);
+    pyBtn.setAttribute('aria-pressed', pyOn ? 'true' : 'false');
+    pyBtn.innerHTML = py('拼音{pīn yīn}：') + py(pyOn ? '开{kāi}' : '关{guān}');
+  }
+  pyBtn.addEventListener('click', function () {
+    pyOn = !pyOn;
+    try { localStorage.setItem('pinyin', pyOn ? 'on' : 'off'); } catch (e) {}
+    applyPy();
+  });
+  applyPy();
+
+  /* ---------- static labels ---------- */
+  $('#startBtn').innerHTML = py(TXT.start);
+  $('#againBtn').innerHTML = py(TXT.again);
+  $('#restartBtn').innerHTML = py(TXT.restart);
+  $('#hintBtn').innerHTML = py(TXT.hint);
+  if ($('#openBtn')) $('#openBtn').innerHTML = py(TXT.open);
+  document.querySelectorAll('.close-pad').forEach(function (b) { b.innerHTML = py(TXT.close); });
+  $('#vocab').innerHTML = GM.vocab.map(function (v) {
+    return '<li><span class="zh">' + py(v[0]) + '</span><span class="en">' + v[1] + '</span></li>';
+  }).join('');
+
+  /* ---------- clicks ---------- */
+  function doAct(id) {
+    if (E.sel) {
+      var used = GM.onUse ? GM.onUse(E.sel, id, E) : false;
+      if (!used) E.msg(TXT.cannot);
+      E.sel = null;
+      E.renderInv();
+      return;
+    }
+    E.seen[id] = true;
+    GM.onAct(id, E);
+    E.renderActions();
+  }
+  document.addEventListener('click', function (e) {
+    if ($('#game').hidden) return;
+    var a = e.target.closest('[data-act]');
+    if (a) { doAct(a.getAttribute('data-act')); return; }
+    var it = e.target.closest('[data-item]');
+    if (it) {
+      var id = it.getAttribute('data-item');
+      E.sel = (E.sel === id) ? null : id;
+      E.renderInv();
+      if (E.sel && GM.onItem) GM.onItem(id, E);
+      return;
+    }
+    var c = e.target.closest('.close-pad');
+    if (c) c.closest('.pad').hidden = true;
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('hs')) {
+      e.preventDefault();
+      doAct(e.target.getAttribute('data-act'));
+    }
+    if (e.key === 'Escape') document.querySelectorAll('.pad').forEach(function (p) { p.hidden = true; });
+  });
+
+  /* ---------- hint ---------- */
+  $('#hintBtn').addEventListener('click', function () {
+    E.msg('帮助{bāng zhù}：' + GM.hint(E), 'hintline');
+  });
+
+  /* ---------- number pad (optional) ---------- */
+  var pad = $('#keypad');
+  if (pad) {
+    var ins = [].slice.call(pad.querySelectorAll('input'));
+    var submit = function () {
+      var code = ins.map(function (d) { return d.value; }).join('').replace(/^0+(?=\d)/, '');
+      var err = $('#err');
+      if (code === GM.code) { E.win(); return; }
+      err.innerHTML = py(TXT.wrong);
+      err.hidden = false;
+    };
+    ins.forEach(function (inp, i) {
+      inp.addEventListener('input', function () {
+        inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, inp.maxLength);
+        if (inp.value.length >= inp.maxLength && ins[i + 1]) ins[i + 1].focus();
+      });
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Backspace' && !inp.value && ins[i - 1]) ins[i - 1].focus();
+        if (e.key === 'Enter') submit();
+      });
+    });
+    $('#openBtn').addEventListener('click', submit);
+  }
+
+  /* ---------- timer and flow ---------- */
+  function fmt(sec) {
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function tick() { $('#timer').textContent = fmt(Math.floor((Date.now() - startTime) / 1000)); }
+  function reset() {
+    E.S = { hints: 0 }; E.seen = {}; E.items = []; E.sel = null;
+    startTime = Date.now();
+    document.querySelectorAll('.pad').forEach(function (p) { p.hidden = true; });
+    document.querySelectorAll('.pad input').forEach(function (i) { i.value = ''; });
+    document.querySelectorAll('.pad .err').forEach(function (p) { p.hidden = true; });
+    if (GM.onReset) GM.onReset(E);
+    E.renderActions(); E.renderInv();
+    E.msg(GM.first || TXT.first);
+    tick();
+  }
+  function begin() {
+    $('#intro').hidden = true;
+    $('#win').hidden = true;
+    $('#game').hidden = false;
+    $('#hintBtn').hidden = false;
+    $('#restartBtn').hidden = false;
+    reset();
+    clearInterval(timerId);
+    timerId = setInterval(tick, 1000);
+  }
+  E.win = function () {
+    clearInterval(timerId);
+    var sec = Math.floor((Date.now() - startTime) / 1000);
+    var min = Math.max(1, Math.ceil(sec / 60));
+    $('#winTime').innerHTML = py('你{nǐ}用{yòng}了{le}') + ' ' + min + ' ' + py('分钟{fēn zhōng}。');
+    $('#game').hidden = true;
+    $('#hintBtn').hidden = true;
+    $('#restartBtn').hidden = true;
+    $('#win').hidden = false;
+  };
+  $('#startBtn').addEventListener('click', begin);
+  $('#againBtn').addEventListener('click', begin);
+  $('#restartBtn').addEventListener('click', begin);
+})();
+
+</script>
+
+</body></html>
